@@ -385,6 +385,39 @@ Exits immediately if tools are already present.
 #+end_src
 
 
+** Org Manuals and Task Guides
+:PROPERTIES:
+:CUSTOM_ID: org-manuals-and-task-guides
+:END:
+
+~tychoish/elisp-ci/docs@main~ uses ~org-docsgen~ to check standalone guides
+and build Texinfo, Info and an Info directory index.  It installs its
+documentation dependency through the existing eval action and ensures the
+Texinfo tools are available.  No repository-specific build script is needed.
+
+#+begin_src yaml
+- name: Check Guides and Build Info
+  uses: tychoish/elisp-ci/docs@main
+  with:
+    source: "docs/manual.org"
+#+end_src
+
+| Input | Default | Meaning |
+|-------+---------+---------|
+| ~source~ | required | Org manual to export |
+| ~output-directory~ | ~dist/~ | Texinfo, Info and ~dir~ output directory |
+| ~guides~ | ~true~ | Export selected chapters as standalone Org guides |
+| ~check-guides~ | ~true~ | Check committed guides without overwriting them |
+| ~info~ | ~true~ | Build the Info manual and directory index |
+
+Use ~EXPORT_FILE_NAME~ properties on the manual's guide chapters.  Commit
+the generated guides so GitHub can render them.  With ~check-guides: "false"~,
+the action regenerates guides instead of checking them.  Set ~guides: "false"~
+for manuals without guide subtrees.  Upload ~dist/*.info~ and ~dist/dir~ with
+the artifact action when downloadable build outputs are desired.  ELPAish
+package recipes can continue using ~:info-files~ to bundle the same manual
+in installable packages.
+
 * Supported Linters & Quality Gates
 :PROPERTIES:
 :CUSTOM_ID: supported-linters

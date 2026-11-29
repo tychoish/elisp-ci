@@ -1,0 +1,49 @@
+name: "Org Documentation"
+description: "Check standalone Org guides and build an Info manual with org-docsgen."
+author: "sam kleinman <sam@tychoish.com>"
+
+inputs:
+  source:
+    description: "Org manual, with EXPORT_FILE_NAME on chapters to export."
+    required: true
+  output-directory:
+    description: "Directory for Texinfo, Info and the Info dir index."
+    default: "dist/"
+  guides:
+    description: "Export or check standalone guides (true/false)."
+    default: "true"
+  check-guides:
+    description: "Fail on missing or stale guides instead of writing them (true/false)."
+    default: "true"
+  info:
+    description: "Build the Info manual and index (true/false)."
+    default: "true"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Ensure Texinfo Tools
+      if: inputs.info == 'true'
+      uses: tychoish/elisp-ci/texinfo@main
+
+    - name: Export Documentation
+      uses: tychoish/elisp-ci/eval@main
+      env:
+        ORG_DOCSGEN_SOURCE: ${{ inputs.source }}
+        ORG_DOCSGEN_OUTPUT: ${{ inputs.output-directory }}
+        ORG_DOCSGEN_GUIDES: ${{ inputs.guides }}
+        ORG_DOCSGEN_CHECK: ${{ inputs.check-guides }}
+        ORG_DOCSGEN_INFO: ${{ inputs.info }}
+      with:
+        elpaish: "true"
+        dependencies: "org-docsgen"
+        eval: |
+          (require 'org-docsgen-export)
+          (when (equal (getenv "ORG_DOCSGEN_GUIDES") "true")
+            (org-docsgen-export-guides
+             (getenv "ORG_DOCSGEN_SOURCE")
+             (equal (getenv "ORG_DOCSGEN_CHECK") "true")))
+          (when (equal (getenv "ORG_DOCSGEN_INFO") "true")
+            (org-docsgen-export-info
+             (getenv "ORG_DOCSGEN_SOURCE")
+             (getenv "ORG_DOCSGEN_OUTPUT")))

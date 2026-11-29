@@ -68,3 +68,21 @@ jobs:
         with:
           name: coverage-${{ matrix.emacs-version }}
           path: coverage.txt
+
+      - name: Build Documentation Fixture
+        uses: ./docs
+        with:
+          source: "test/fixtures/manual.org"
+          check-guides: "false"
+
+      - name: Check Documentation Fixture
+        uses: ./docs
+        with:
+          source: "test/fixtures/manual.org"
+          info: "false"
+
+      - name: Verify Documentation Outputs
+        run: |
+          test -s test/fixtures/generated/workflow.org
+          test -s dist/fixture.info
+          test -s dist/dir

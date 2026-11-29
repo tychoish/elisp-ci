@@ -1,0 +1,12 @@
+#+TITLE: Documentation Action Fixture
+#+TEXINFO_FILENAME: fixture.info
+#+TEXINFO_DIR_CATEGORY: Emacs
+#+TEXINFO_DIR_TITLE: fixture: (fixture)
+#+TEXINFO_DIR_DESC: Documentation action integration test
+
+* Workflow
+:PROPERTIES:
+:EXPORT_FILE_NAME: generated/workflow.org
+:END:
+
+This chapter is available as both an Org guide and an Info node.
