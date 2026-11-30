@@ -403,13 +403,8 @@ Resolved from inputs, env vars, Package-Requires, and EXTRA-DEPS."
                            (not (elisp-ci--package-installed-p (car spec) (cdr spec))))
                          resolved-specs)))
         (when uninstalled
-          (let ((missing-from-archive
-                 (seq-filter (lambda (spec)
-                               (not (assq (car spec) package-archive-contents)))
-                             uninstalled)))
-            (when (or (null package-archive-contents) missing-from-archive)
-              (message "Refreshing package archive contents...")
-              (package-refresh-contents)))
+          (message "Refreshing package archive contents...")
+          (package-refresh-contents)
           (dolist (spec uninstalled)
             (let ((pkg (car spec))
                   (min-ver (cdr spec)))
