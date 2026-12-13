@@ -366,5 +366,71 @@
       (elisp-ci--install-dependencies)
       (should (equal checked-versions '((1 0)))))))
 
+(ert-deftest action-scripts/import-elpaish-keyring-retries-and-rejects-empty ()
+  "Reject 0-byte keyring downloads and retry transient empty responses."
+  (let* ((orig-dir package-user-dir)
+         (temp-cache (make-temp-file "elpaish-empty-test" t))
+         (cached-keyring (expand-file-name "elpaish-keyring.gpg" temp-cache))
+         (elisp-ci--download-retry-attempts 2)
+         (elisp-ci--download-retry-delay 0)
+         (attempts 0)
+         (imported nil))
+    (unwind-protect
+        (progn
+          (setq package-user-dir temp-cache)
+          ;; All attempts return 0 bytes -> cached file must not be written.
+          (cl-letf (((symbol-function 'url-copy-file)
+                     (lambda (_url dest &rest _args)
+                       (cl-incf attempts)
+                       (let ((file-name-handler-alist nil))
+                         (with-temp-file dest))))
+                    ((symbol-function 'package-import-keyring)
+                     (lambda (_f) (setq imported t))))
+            (elisp-ci--import-elpaish-keyring)
+            (should (= attempts 2))
+            (should-not imported)
+            (should-not (file-exists-p cached-keyring)))
+          ;; First attempt returns 0 bytes, second succeeds -> imports and caches.
+          (setq attempts 0)
+          (cl-letf (((symbol-function 'url-copy-file)
+                     (lambda (_url dest &rest _args)
+                       (cl-incf attempts)
+                       (let ((file-name-handler-alist nil))
+                         (with-temp-file dest
+                           (when (= attempts 2)
+                             (insert "valid-keyring-bytes"))))))
+                    ((symbol-function 'package-import-keyring)
+                     (lambda (_f) (setq imported t))))
+            (elisp-ci--import-elpaish-keyring)
+            (should (= attempts 2))
+            (should imported)
+            (should (file-exists-p cached-keyring))))
+      (setq package-user-dir orig-dir)
+      (delete-directory temp-cache t))))
+
+(ert-deftest action-scripts/install-package-retries-transient-errors ()
+  "Retry transient tar-data-buffer failures, but fail fast on other errors."
+  (let ((package-archive-contents '((annotated-completing-read dummy-desc)))
+        (elisp-ci--download-retry-attempts 3)
+        (elisp-ci--download-retry-delay 0)
+        (attempts 0))
+    (cl-letf (((symbol-function 'package-install)
+               (lambda (_pkg &rest _args)
+                 (cl-incf attempts)
+                 (when (< attempts 3)
+                   (signal 'cl-assertion-failed
+                           '((or (= (buffer-size tar-data-buffer) (buffer-size))
+                                 (eq tar-data-swapped
+                                     (> (buffer-size tar-data-buffer) (buffer-size))))))))))
+      (elisp-ci--install-package 'annotated-completing-read)
+      (should (= attempts 3)))
+    (setq attempts 0)
+    (cl-letf (((symbol-function 'package-install)
+               (lambda (_pkg &rest _args)
+                 (cl-incf attempts)
+                 (error "Package is unavailable"))))
+      (should-error (elisp-ci--install-package 'annotated-completing-read) :type 'error)
+      (should (= attempts 1)))))
+
 (provide 'test-action-scripts)
 ;;; test-action-scripts.el ends here

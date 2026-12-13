@@ -153,6 +153,43 @@ Resolved from inputs, env vars, Package-Requires headers, and EXTRA-DEPS."
         (setq package-user-dir expanded)
         (message "Configured package-user-dir: %s" package-user-dir)))))
 
+(defvar elisp-ci--download-retry-attempts 3
+  "Maximum attempts for transient archive or keyring downloads.")
+
+(defvar elisp-ci--download-retry-delay 1
+  "Seconds to wait between transient download retries.")
+
+(defun elisp-ci--fetch-nonempty-file (url dest &optional attempts delay)
+  "Fetch URL to DEST, retrying up to ATTEMPTS times if the payload is empty.
+Wait DELAY seconds between attempts.  Deletes DEST on empty or failed
+downloads and signals an error if all attempts fail."
+  (let ((max-attempts (max 1 (or attempts elisp-ci--download-retry-attempts)))
+        (wait-secs (or delay elisp-ci--download-retry-delay))
+        (attempt 0)
+        (success nil)
+        (last-err nil))
+    (while (and (not success) (< attempt max-attempts))
+      (setq attempt (1+ attempt))
+      (condition-case err
+          (progn
+            (url-copy-file url dest t)
+            (if (and (file-exists-p dest)
+                     (> (or (file-attribute-size (file-attributes dest)) 0) 0))
+                (setq success t)
+              (when (file-exists-p dest)
+                (delete-file dest))
+              (setq last-err `(error ,(format "Downloaded empty file (0 bytes) from %s" url)))))
+        (error
+         (when (file-exists-p dest)
+           (delete-file dest))
+         (setq last-err err)))
+      (when (and (not success) (< attempt max-attempts))
+        (message "Retrying download from %s (attempt %d/%d)..." url (1+ attempt) max-attempts)
+        (when (> wait-secs 0)
+          (sleep-for wait-secs))))
+    (unless success
+      (signal (car last-err) (cdr last-err)))))
+
 (defun elisp-ci--import-elpaish-keyring ()
   "Fetch and import ELPAish GPG public keyring for archive verification."
   (condition-case err
@@ -164,22 +201,25 @@ Resolved from inputs, env vars, Package-Requires headers, and EXTRA-DEPS."
                                (expand-file-name "elpaish-keyring.gpg" package-user-dir))))
         (if (and cached-file
                  (file-exists-p cached-file)
-                 (> (file-attribute-size (file-attributes cached-file)) 0))
+                 (> (or (file-attribute-size (file-attributes cached-file)) 0) 0))
             (progn
               (message "Using cached ELPAish GPG keyring from %s" cached-file)
               (when (fboundp 'package-import-keyring)
                 (package-import-keyring cached-file)
                 (message "Successfully imported cached ELPAish GPG keyring.")))
-          (let ((target-file (or cached-file (make-temp-file "elpaish-keyring" nil ".gpg"))))
-            (message "Fetching ELPAish GPG keyring from %s..." keyring-url)
-            (when cached-file
-              (make-directory (file-name-directory cached-file) t))
-            (url-copy-file keyring-url target-file t)
-            (when (fboundp 'package-import-keyring)
-              (package-import-keyring target-file)
-              (message "Successfully imported ELPAish GPG keyring into package.el GnuPG dir."))
-            (unless cached-file
-              (delete-file target-file)))))
+          (let ((temp-file (make-temp-file "elpaish-keyring" nil ".gpg")))
+            (unwind-protect
+                (progn
+                  (message "Fetching ELPAish GPG keyring from %s..." keyring-url)
+                  (elisp-ci--fetch-nonempty-file keyring-url temp-file)
+                  (when (fboundp 'package-import-keyring)
+                    (package-import-keyring temp-file)
+                    (message "Successfully imported ELPAish GPG keyring into package.el GnuPG dir."))
+                  (when cached-file
+                    (make-directory (file-name-directory cached-file) t)
+                    (copy-file temp-file cached-file t)))
+              (when (file-exists-p temp-file)
+                (delete-file temp-file))))))
     (error
      (message "Note: Could not import ELPAish GPG keyring (%s); using fallback unsigned archive entry."
               (error-message-string err)))))
@@ -373,14 +413,41 @@ MIN-VERSION can be a version string like \"0.9.3\" or a version list."
         (package-installed-p pkg ver-list)
       (package-installed-p pkg))))
 
+(defun elisp-ci--transient-install-error-p (err)
+  "Return non-nil if ERR indicates a transient archive or tarball error."
+  (let ((sym (car err))
+        (msg (error-message-string err)))
+    (or (and (eq sym 'cl-assertion-failed)
+             (string-match-p "tar-data-buffer" (prin1-to-string (cdr err))))
+        (eq sym 'file-error)
+        (string-match-p "\\(Malformed Tar header\\|Premature end of\\|Failed to download\\)" msg))))
+
 (defun elisp-ci--install-package (pkg)
   "Install PKG from package archives.
-PKG is a symbol. If PKG is built-in or already installed at an older version,
-installs from `package-archive-contents' descriptor directly."
-  (let ((desc (cadr (assq pkg package-archive-contents))))
-    (if desc
-        (package-install desc)
-      (package-install pkg))))
+PKG is a symbol.  If PKG is built-in or already installed at an older
+version, installs from `package-archive-contents' descriptor directly.
+Retries transient empty-tarball or download errors up to
+`elisp-ci--download-retry-attempts' times."
+  (let ((max-attempts (max 1 elisp-ci--download-retry-attempts))
+        (attempt 0)
+        (installed nil))
+    (while (not installed)
+      (setq attempt (1+ attempt))
+      (condition-case err
+          (let ((desc (cadr (assq pkg package-archive-contents))))
+            (if desc
+                (package-install desc)
+              (package-install pkg))
+            (setq installed t))
+        (error
+         (if (and (< attempt max-attempts)
+                  (elisp-ci--transient-install-error-p err))
+             (progn
+               (message "Transient error installing %s (%s); retrying (%d/%d)..."
+                        pkg (error-message-string err) (1+ attempt) max-attempts)
+               (when (> elisp-ci--download-retry-delay 0)
+                 (sleep-for elisp-ci--download-retry-delay)))
+           (signal (car err) (cdr err))))))))
 
 (defun elisp-ci--install-dependencies (&optional extra-deps)
   "Install required dependencies.
