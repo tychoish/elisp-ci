@@ -13,7 +13,7 @@
 (defvar elpaish-packages-file)
 (defvar elpaish-registry)
 (declare-function elpaish-load-packages "elpaish-recipes")
-(declare-function elpaish-install-ensure-package-dependencies "elpaish-install")
+(declare-function elpaish-ensure-package-dependencies "elpaish-recipes")
 
 (defun elpaish--resolve-container-path (path)
   "Resolve PATH, translating runner host paths to container paths if needed."
@@ -74,8 +74,8 @@
   (condition-case nil
       (package-install 'compat)
     (error nil)))
-;; logx is a hard dependency of elpaish-install; it must be present before
-;; that library is loaded, since the installer itself logs through it.
+;; logx is a hard dependency of elpaish-recipes; it must be present before
+;; that library is loaded, since the helper itself logs through it.
 ;; A restored cache can hold archive indexes that predate logx, and the
 ;; refresh above is skipped when they exist, so refresh once and retry.
 (unless (package-installed-p 'logx)
@@ -104,8 +104,8 @@
   (if (file-exists-p main-file)
       (progn
         (add-to-list 'load-path pkg-dir)
-        (require 'elpaish-install)
-        (elpaish-install-ensure-package-dependencies main-file))
+        (require 'elpaish-recipes)
+        (elpaish-ensure-package-dependencies main-file))
     (unless (package-installed-p 'elpaish)
       (condition-case err
           (package-install 'elpaish)
@@ -123,7 +123,7 @@
     (setq elpaish-packages-file (elpaish--resolve-container-path (getenv "ELPAISH_PACKAGES_FILE"))))
   (elpaish-load-packages)
   (dolist (recipe (hash-table-values elpaish-registry))
-    (elpaish-install-ensure-package-dependencies recipe))
+    (elpaish-ensure-package-dependencies recipe))
   (package-initialize))
 
 (provide 'bootstrap-elpaish)
