@@ -476,6 +476,24 @@ Retries transient empty-tarball or download errors up to
                  (sleep-for elisp-ci--download-retry-delay)))
            (signal (car err) (cdr err))))))))
 
+(defun elisp-ci--upgrade-transient ()
+  "Install the newest `transient' and reload it before dependents compile.
+Magit and friends need a `transient' newer than the one built into Emacs.
+Installing it mid-session while the built-in copy is loaded makes the
+byte-compiler see conflicting definitions, so upgrade and reload it first."
+  (let* ((entry (cadr (assq 'transient package-archive-contents)))
+         (newest (and entry (package-desc-version entry))))
+    (when (and newest (not (package-installed-p 'transient newest)))
+      (condition-case err
+          (progn
+            (message "Upgrading transient to %s..." (package-version-join newest))
+            (elisp-ci--install-package 'transient)
+            (when (featurep 'transient)
+              (unload-feature 'transient t))
+            (require 'transient))
+        (error (message "Warning: could not upgrade transient: %s"
+                        (error-message-string err)))))))
+
 (defun elisp-ci--install-dependencies (&optional extra-deps)
   "Install required dependencies.
 Resolved from inputs, env vars, Package-Requires, and EXTRA-DEPS."
@@ -499,6 +517,7 @@ Resolved from inputs, env vars, Package-Requires, and EXTRA-DEPS."
         (when uninstalled
           (message "Refreshing package archive contents...")
           (package-refresh-contents)
+          (elisp-ci--upgrade-transient)
           (dolist (spec uninstalled)
             (let ((pkg (car spec))
                   (min-ver (cdr spec)))
