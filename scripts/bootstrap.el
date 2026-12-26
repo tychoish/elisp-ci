@@ -4,6 +4,18 @@
 (require 'seq)
 (require 'subr-x)
 (require 'url)
+;; Let package.el upgrade built-in packages (e.g. `transient') that newer
+;; dependencies such as Magit require.
+(setq package-install-upgrade-built-in t)
+
+;; `static-when' is only built in from Emacs 31; define it before any package
+;; is byte-compiled so that dependencies using it expand correctly.
+(unless (macrop 'static-when)
+  (defmacro static-when (condition &rest body)
+    "A conditional compilation macro."
+    (declare (indent 1) (debug t))
+    (when (eval condition lexical-binding)
+      (cons 'progn body))))
 
 (defconst elisp-ci--builtin-packages
   '("emacs" "cl-lib" "subr-x" "seq" "pcase" "bytecomp" "ert" "syntax" "faces")
