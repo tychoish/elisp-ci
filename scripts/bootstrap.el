@@ -10,6 +10,21 @@
 
 ;; `static-when' is only built in from Emacs 31; define it before any package
 ;; is byte-compiled so that dependencies using it expand correctly.
+;; `incf' and `decf' are only built in from Emacs 31.
+(require 'cl-lib)
+
+(unless (macrop 'incf)
+  (defmacro incf (place &optional delta)
+    "Increment PLACE by DELTA (default 1)."
+    (declare (debug (gv-place &optional form)))
+    (list 'cl-incf place delta)))
+
+(unless (macrop 'decf)
+  (defmacro decf (place &optional delta)
+    "Decrement PLACE by DELTA (default 1)."
+    (declare (debug (gv-place &optional form)))
+    (list 'cl-decf place delta)))
+
 (unless (macrop 'static-when)
   (defmacro static-when (condition &rest body)
     "A conditional compilation macro."
