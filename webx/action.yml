@@ -31,6 +31,10 @@ inputs:
     description: "Glob pattern for cdp.el E2E ERT test files."
     required: false
     default: "test/browser-cdp/test-*.el"
+  junit-report:
+    description: "Set EMACS_TEST_JUNIT_REPORT=1 on the CDP ERT step (writes <test-file>.xml)."
+    required: false
+    default: "false"
   check-diff:
     description: "Optional path to verify unchanged via git diff --exit-code (e.g. assets/dist)."
     required: false
@@ -179,6 +183,7 @@ runs:
       env:
         WEBX_CI_CDP_PATTERN: ${{ inputs.cdp-test-pattern }}
         WEBX_CI_CACHE_DIR: ${{ inputs.cache-dir }}
+        WEBX_CI_JUNIT_REPORT: ${{ inputs.junit-report }}
       with:
         elpaish: ${{ inputs.elpaish }}
         cache: ${{ inputs.cache }}
@@ -191,6 +196,8 @@ runs:
                  (pattern (getenv "WEBX_CI_CDP_PATTERN"))
                  (files (sort (file-expand-wildcards pattern t) #'string<)))
             (setenv "WEBX_TEST_PACKAGE_DIRECTORY" pkg-dir)
+            (when (equal (getenv "WEBX_CI_JUNIT_REPORT") "true")
+              (setenv "EMACS_TEST_JUNIT_REPORT" "1"))
             (unless files
               (error "No CDP test files matched %s" pattern))
             (require 'ert)
