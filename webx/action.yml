@@ -1,0 +1,199 @@
+name: "Webx Frontend and Browser Tests"
+description: "Check, build, and test Eliscript webx frontends in headless Chromium and run optional cdp.el E2E suites."
+author: "sam kleinman <sam@tychoish.com>"
+
+inputs:
+  check:
+    description: "Run webx-check-frontend (true/false)."
+    required: false
+    default: "true"
+  build:
+    description: "Run webx-build-frontend (true/false)."
+    required: false
+    default: "true"
+  build-tests:
+    description: "Run webx-build-frontend-tests (true/false)."
+    required: false
+    default: "false"
+  skip-build:
+    description: "Pass :skip-build t to webx-test-frontend-browser (true/false)."
+    required: false
+    default: "false"
+  test-frontend:
+    description: "Run webx-test-frontend-browser in headless Chromium (true/false)."
+    required: false
+    default: "true"
+  test-cdp:
+    description: "Run cdp.el E2E tests matching cdp-test-pattern (auto/true/false)."
+    required: false
+    default: "auto"
+  cdp-test-pattern:
+    description: "Glob pattern for cdp.el E2E ERT test files."
+    required: false
+    default: "test/browser-cdp/test-*.el"
+  check-diff:
+    description: "Optional path to verify unchanged via git diff --exit-code (e.g. assets/dist)."
+    required: false
+    default: ""
+  install-chromium:
+    description: "Install chromium via apt-get when no Chrome/Chromium executable is found (true/false)."
+    required: false
+    default: "true"
+  load-paths:
+    description: "Directories to prepend to load-path (space/comma-delimited or multiline string)."
+    required: false
+    default: "."
+  dependencies:
+    description: "ELPA/ELPAish packages to install prior to execution."
+    required: false
+    default: ""
+  elpaish:
+    description: "Include ELPAish package repository (true/false)."
+    required: false
+    default: "true"
+  cache:
+    description: "Enable ELPA package caching (true/false)."
+    required: false
+    default: "true"
+  cache-dir:
+    description: "Directory for cached ELPA packages and archive metadata."
+    required: false
+    default: ".ci-elpa"
+  eliscript-cache-dir:
+    description: "Directory for cached Eliscript compiler/runtime archives."
+    required: false
+    default: "~/.cache/webx-eliscript"
+  eliscript-cache-key-file:
+    description: "Optional path to webx-build.el used to key the Eliscript cache (auto-detected if empty)."
+    required: false
+    default: ""
+
+runs:
+  using: "composite"
+  steps:
+    - name: Detect Webx Test Steps and Cache Key
+      id: detect
+      shell: bash
+      env:
+        INPUT_TEST_CDP: ${{ inputs.test-cdp }}
+        INPUT_CDP_TEST_PATTERN: ${{ inputs.cdp-test-pattern }}
+        INPUT_ELISCRIPT_KEY_FILE: ${{ inputs.eliscript-cache-key-file }}
+      run: |
+        KEY_FILE="$INPUT_ELISCRIPT_KEY_FILE"
+        if [ -z "$KEY_FILE" ]; then
+          if [ -f "webx-build.el" ]; then
+            KEY_FILE="webx-build.el"
+          elif [ -f ".ci-webx/webx-build.el" ]; then
+            KEY_FILE=".ci-webx/webx-build.el"
+          fi
+        fi
+        if [ -n "$KEY_FILE" ] && [ -f "$KEY_FILE" ]; then
+          KEY_HASH=$(sha256sum "$KEY_FILE" | cut -c1-16)
+        else
+          KEY_HASH="default"
+        fi
+        echo "eliscript-key-hash=${KEY_HASH}" >> "$GITHUB_OUTPUT"
+
+        RUN_CDP="false"
+        case "$INPUT_TEST_CDP" in
+          true)
+            RUN_CDP="true"
+            ;;
+          auto)
+            shopt -s nullglob
+            MATCHES=( $INPUT_CDP_TEST_PATTERN )
+            shopt -u nullglob
+            if [ "${#MATCHES[@]}" -gt 0 ]; then
+              RUN_CDP="true"
+            fi
+            ;;
+        esac
+        echo "run-cdp=${RUN_CDP}" >> "$GITHUB_OUTPUT"
+
+    - name: Cache Eliscript Toolchain
+      uses: actions/cache@v4
+      with:
+        path: ${{ inputs.eliscript-cache-dir }}
+        key: webx-eliscript-${{ runner.os }}-${{ steps.detect.outputs.eliscript-key-hash }}
+        restore-keys: |
+          webx-eliscript-${{ runner.os }}-
+
+    - name: Install Chromium
+      if: inputs.install-chromium == 'true' && (inputs.test-frontend == 'true' || steps.detect.outputs.run-cdp == 'true')
+      shell: bash
+      run: |
+        if ! command -v chromium >/dev/null 2>&1 && \
+           ! command -v chromium-browser >/dev/null 2>&1 && \
+           ! command -v google-chrome >/dev/null 2>&1; then
+          apt-get update
+          apt-get install -y chromium
+        fi
+
+    - name: Check, Build, and Test Webx Frontend
+      if: inputs.check == 'true' || inputs.build == 'true' || inputs.build-tests == 'true' || inputs.test-frontend == 'true'
+      uses: tychoish/elisp-ci/eval@main
+      env:
+        WEBX_CI_CHECK: ${{ inputs.check }}
+        WEBX_CI_BUILD: ${{ inputs.build }}
+        WEBX_CI_BUILD_TESTS: ${{ inputs.build-tests }}
+        WEBX_CI_SKIP_BUILD: ${{ inputs.skip-build }}
+        WEBX_CI_TEST_FRONTEND: ${{ inputs.test-frontend }}
+      with:
+        elpaish: ${{ inputs.elpaish }}
+        cache: ${{ inputs.cache }}
+        cache-dir: ${{ inputs.cache-dir }}
+        dependencies: ${{ inputs.dependencies }}
+        load-paths: ${{ inputs.load-paths }}
+        eval: |
+          (let ((do-check (equal (getenv "WEBX_CI_CHECK") "true"))
+                (do-build (equal (getenv "WEBX_CI_BUILD") "true"))
+                (do-build-tests (equal (getenv "WEBX_CI_BUILD_TESTS") "true"))
+                (do-test (equal (getenv "WEBX_CI_TEST_FRONTEND") "true"))
+                (skip-build (equal (getenv "WEBX_CI_SKIP_BUILD") "true")))
+            (when (or do-check do-build do-build-tests)
+              (require 'webx-build)
+              (when do-check
+                (webx-check-frontend default-directory))
+              (when do-build
+                (webx-build-frontend default-directory))
+              (when do-build-tests
+                (webx-build-frontend-tests default-directory)))
+            (when do-test
+              (require 'webx-test-browser)
+              (let ((effective-skip (or skip-build do-build)))
+                (princ (webx-test-frontend-browser default-directory
+                                                   :skip-build effective-skip))
+                (terpri))))
+
+    - name: Verify Generated Assets Match Committed Files
+      if: inputs.check-diff != ''
+      shell: bash
+      env:
+        WEBX_CI_CHECK_DIFF: ${{ inputs.check-diff }}
+      run: |
+        git -c safe.directory="$GITHUB_WORKSPACE" diff --exit-code -- $WEBX_CI_CHECK_DIFF
+
+    - name: Run Browser E2E Tests via cdp.el
+      if: steps.detect.outputs.run-cdp == 'true'
+      uses: tychoish/elisp-ci/eval@main
+      env:
+        WEBX_CI_CDP_PATTERN: ${{ inputs.cdp-test-pattern }}
+        WEBX_CI_CACHE_DIR: ${{ inputs.cache-dir }}
+      with:
+        elpaish: ${{ inputs.elpaish }}
+        cache: ${{ inputs.cache }}
+        cache-dir: ${{ inputs.cache-dir }}
+        dependencies: ${{ inputs.dependencies }}
+        load-paths: ${{ inputs.load-paths }}
+        eval: |
+          (let* ((pkg-dir (expand-file-name (getenv "WEBX_CI_CACHE_DIR")
+                                            default-directory))
+                 (pattern (getenv "WEBX_CI_CDP_PATTERN"))
+                 (files (sort (file-expand-wildcards pattern t) #'string<)))
+            (setenv "WEBX_TEST_PACKAGE_DIRECTORY" pkg-dir)
+            (unless files
+              (error "No CDP test files matched %s" pattern))
+            (require 'ert)
+            (dolist (file files)
+              (load file nil t))
+            (ert-run-tests-batch-and-exit))

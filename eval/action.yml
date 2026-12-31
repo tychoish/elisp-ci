@@ -4,7 +4,7 @@ author: "sam kleinman <sam@tychoish.com>"
 
 inputs:
   eval:
-    description: "Inline Emacs Lisp code to evaluate."
+    description: "Inline Emacs Lisp code to evaluate (implicitly wrapped in progn; multiple top-level forms supported)."
     required: false
     default: ""
   file:

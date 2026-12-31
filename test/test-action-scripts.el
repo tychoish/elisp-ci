@@ -255,6 +255,16 @@
           (should (equal elisp-ci--test-eval-result 142)))
       (delete-directory tmp-dir t))))
 
+(ert-deftest action-scripts/eval-inline-multiple-forms ()
+  "Test implicit progn wrapping for multiple top-level inline expressions."
+  (let ((run-eval-path (elisp-ci--resolve-run-eval-path)))
+    (setq elisp-ci--test-eval-result nil)
+    (let ((process-environment
+           (cons "INPUT_EVAL=(setq elisp-ci--test-eval-result 10)\n(setq elisp-ci--test-eval-result (+ elisp-ci--test-eval-result 32))\n;; trailing comment"
+                 process-environment)))
+      (load run-eval-path nil t)
+      (should (equal elisp-ci--test-eval-result 42)))))
+
 (ert-deftest action-scripts/eval-action-path-resolution ()
   "Test container path remapping and default directory fallback in elisp-ci-action-path."
   (let ((run-eval-path (elisp-ci--resolve-run-eval-path)))

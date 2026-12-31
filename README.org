@@ -323,6 +323,8 @@ without shell quoting collisions or container path discrepancies.
 | =cache-dir=         | ="~/.emacs.d/elpa"= | Directory for cached packages and metadata.                           |
 
 *** Features
+- *Implicit =(progn ...)= Wrapper*: Inline =eval= input is wrapped in =(progn ...)=
+  automatically, so multiple top-level forms can be listed directly without an outer =progn=.
 - *Zero Quoting Collisions*: Pass multi-line Elisp expressions using YAML's =|= scalar syntax.
   Bash never interpolates the expressions, so single quotes, double quotes, and complex macros work naturally.
 - *Container-Aware Path Helper*: Exposes =(elisp-ci-action-path)= in Lisp code to reliably locate files
@@ -365,6 +367,42 @@ without shell quoting collisions or container path discrepancies.
         (load (expand-file-name "scripts/bootstrap.el" root) nil nil t))
 #+end_src
 
+
+** Webx Frontend and Browser Tests
+:PROPERTIES:
+:CUSTOM_ID: webx-frontend-and-browser-tests
+:END:
+
+~tychoish/elisp-ci/webx@main~ checks, builds, and tests Eliscript-based =webx=
+frontends in pure Emacs + headless Chromium, and optionally runs =cdp.el= E2E
+suites (=test/browser-cdp/test-*.el=).  It caches the Eliscript toolchain and
+installs Chromium only when needed.
+
+#+begin_src yaml
+- name: Check, build, and test frontend
+  uses: tychoish/elisp-ci/webx@main
+  with:
+    dependencies: "webx cdp"
+#+end_src
+
+| Input | Default | Meaning |
+|-------+---------+---------|
+| ~check~ | ~true~ | Run =webx-check-frontend= |
+| ~build~ | ~true~ | Run =webx-build-frontend= |
+| ~build-tests~ | ~false~ | Run =webx-build-frontend-tests= |
+| ~skip-build~ | ~false~ | Pass =:skip-build t= to =webx-test-frontend-browser= |
+| ~test-frontend~ | ~true~ | Run =webx-test-frontend-browser= in headless Chromium |
+| ~test-cdp~ | ~auto~ | Run =cdp.el= E2E suite (~auto~, ~true~, or ~false~) |
+| ~cdp-test-pattern~ | ~test/browser-cdp/test-*.el~ | Glob for CDP E2E test files |
+| ~check-diff~ | ~""~ | Optional path verified clean via =git diff --exit-code= |
+| ~install-chromium~ | ~true~ | Install Chromium via =apt-get= when absent |
+| ~load-paths~ | ~.~ | Directories prepended to =load-path= |
+| ~dependencies~ | ~""~ | Extra ELPA/ELPAish packages to install |
+| ~elpaish~ | ~true~ | Enable ELPAish archive |
+| ~cache~ | ~true~ | Enable ELPA caching |
+| ~cache-dir~ | ~.ci-elpa~ | Directory for cached ELPA packages |
+| ~eliscript-cache-dir~ | ~~/.cache/webx-eliscript~ | Directory for cached Eliscript toolchain |
+| ~eliscript-cache-key-file~ | ~""~ | Optional =webx-build.el= path for cache keying (auto-detected) |
 
 ** Texinfo Tooling Installation
 :PROPERTIES:
