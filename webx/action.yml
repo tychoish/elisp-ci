@@ -35,6 +35,10 @@ inputs:
     description: "Set EMACS_TEST_JUNIT_REPORT=1 on the CDP ERT step (writes <test-file>.xml)."
     required: false
     default: "false"
+  coverage-file:
+    description: "Optional LCOV output path for Eliscript coverage via CDP Profiler."
+    required: false
+    default: ""
   check-diff:
     description: "Optional path to verify unchanged via git diff --exit-code (e.g. assets/dist)."
     required: false
@@ -142,6 +146,7 @@ runs:
         WEBX_CI_BUILD_TESTS: ${{ inputs.build-tests }}
         WEBX_CI_SKIP_BUILD: ${{ inputs.skip-build }}
         WEBX_CI_TEST_FRONTEND: ${{ inputs.test-frontend }}
+        WEBX_CI_COVERAGE_FILE: ${{ inputs.coverage-file }}
       with:
         elpaish: ${{ inputs.elpaish }}
         cache: ${{ inputs.cache }}
@@ -153,7 +158,8 @@ runs:
                 (do-build (equal (getenv "WEBX_CI_BUILD") "true"))
                 (do-build-tests (equal (getenv "WEBX_CI_BUILD_TESTS") "true"))
                 (do-test (equal (getenv "WEBX_CI_TEST_FRONTEND") "true"))
-                (skip-build (equal (getenv "WEBX_CI_SKIP_BUILD") "true")))
+                (skip-build (equal (getenv "WEBX_CI_SKIP_BUILD") "true"))
+                (cov-file (getenv "WEBX_CI_COVERAGE_FILE")))
             (when (or do-check do-build do-build-tests)
               (require 'webx-build)
               (when do-check
@@ -164,9 +170,16 @@ runs:
                 (webx-build-frontend-tests default-directory)))
             (when do-test
               (require 'webx-test-browser)
-              (let ((effective-skip (or skip-build do-build)))
-                (princ (webx-test-frontend-browser default-directory
-                                                   :skip-build effective-skip))
+              (let* ((effective-skip (or skip-build do-build))
+                     (want-cov (and cov-file (not (string-empty-p cov-file))))
+                     (args (append (list default-directory
+                                         :skip-build effective-skip)
+                                   (when want-cov
+                                     (list :coverage t
+                                           :coverage-file
+                                           (expand-file-name
+                                            cov-file default-directory))))))
+                (princ (apply #'webx-test-frontend-browser args))
                 (terpri))))
 
     - name: Verify Generated Assets Match Committed Files
@@ -184,6 +197,7 @@ runs:
         WEBX_CI_CDP_PATTERN: ${{ inputs.cdp-test-pattern }}
         WEBX_CI_CACHE_DIR: ${{ inputs.cache-dir }}
         WEBX_CI_JUNIT_REPORT: ${{ inputs.junit-report }}
+        WEBX_CI_COVERAGE_FILE: ${{ inputs.coverage-file }}
       with:
         elpaish: ${{ inputs.elpaish }}
         cache: ${{ inputs.cache }}
@@ -194,10 +208,14 @@ runs:
           (let* ((pkg-dir (expand-file-name (getenv "WEBX_CI_CACHE_DIR")
                                             default-directory))
                  (pattern (getenv "WEBX_CI_CDP_PATTERN"))
+                 (cov-file (getenv "WEBX_CI_COVERAGE_FILE"))
                  (files (sort (file-expand-wildcards pattern t) #'string<)))
             (setenv "WEBX_TEST_PACKAGE_DIRECTORY" pkg-dir)
             (when (equal (getenv "WEBX_CI_JUNIT_REPORT") "true")
               (setenv "EMACS_TEST_JUNIT_REPORT" "1"))
+            (when (and cov-file (not (string-empty-p cov-file)))
+              (setenv "WEBX_TEST_COVERAGE_FILE"
+                      (expand-file-name cov-file default-directory)))
             (unless files
               (error "No CDP test files matched %s" pattern))
             (require 'ert)

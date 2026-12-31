@@ -394,6 +394,8 @@ installs Chromium only when needed.
 | ~test-frontend~            | ~true~                       | Run =webx-test-frontend-browser= in headless Chromium          |
 | ~test-cdp~                 | ~auto~                       | Run =cdp.el= E2E suite (~auto~, ~true~, or ~false~)            |
 | ~cdp-test-pattern~         | ~test/browser-cdp/test-*.el~ | Glob for CDP E2E test files                                    |
+| ~junit-report~             | ~false~                      | Set =EMACS_TEST_JUNIT_REPORT=1= on the CDP ERT step            |
+| ~coverage-file~            | ~""~                         | Optional LCOV output path for Eliscript coverage via CDP       |
 | ~check-diff~               | ~""~                         | Optional path verified clean via =git diff --exit-code=        |
 | ~install-chromium~         | ~true~                       | Install Chromium via =apt-get= when absent                     |
 | ~load-paths~               | ~.~                          | Directories prepended to =load-path=                           |
