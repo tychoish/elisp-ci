@@ -311,16 +311,16 @@ without shell quoting collisions or container path discrepancies.
 
 *** Options
 
-| Input               | Default       | Description                                                                 |
-|---------------------+---------------+-----------------------------------------------------------------------------|
-| =eval=              | =""=          | Inline Emacs Lisp code to evaluate in batch mode.                           |
-| =file=              | =""=          | Path to an Emacs Lisp script to load and execute.                          |
-| =load-paths=        | ="."=         | Directories to prepend to =load-path= (space/newline-delimited string).     |
-| =action-path=       | =""=          | Project or action root for resolving relative paths and container mounts.   |
-| =dependencies=      | =""=          | ELPA packages to install prior to evaluation.                               |
-| =archives=          | ="gnu nongnu melpa elpaish"= | Package archives to enable.                                 |
-| =cache=             | ="false"=     | Enable dependency caching for installed packages.                           |
-| =cache-dir=         | ="~/.emacs.d/elpa"= | Directory for cached packages and metadata.                           |
+| Input          | Default                      | Description                                                               |
+|----------------+------------------------------+---------------------------------------------------------------------------|
+| =eval=         | =""=                         | Inline Emacs Lisp code to evaluate in batch mode.                         |
+| =file=         | =""=                         | Path to an Emacs Lisp script to load and execute.                         |
+| =load-paths=   | ="."=                        | Directories to prepend to =load-path= (space/newline-delimited string).   |
+| =action-path=  | =""=                         | Project or action root for resolving relative paths and container mounts. |
+| =dependencies= | =""=                         | ELPA packages to install prior to evaluation.                             |
+| =archives=     | ="gnu nongnu melpa elpaish"= | Package archives to enable.                                               |
+| =cache=        | ="false"=                    | Enable dependency caching for installed packages.                         |
+| =cache-dir=    | ="~/.emacs.d/elpa"=          | Directory for cached packages and metadata.                               |
 
 *** Features
 - *Implicit =(progn ...)= Wrapper*: Inline =eval= input is wrapped in =(progn ...)=
@@ -385,24 +385,24 @@ installs Chromium only when needed.
     dependencies: "webx cdp"
 #+end_src
 
-| Input | Default | Meaning |
-|-------+---------+---------|
-| ~check~ | ~true~ | Run =webx-check-frontend= |
-| ~build~ | ~true~ | Run =webx-build-frontend= |
-| ~build-tests~ | ~false~ | Run =webx-build-frontend-tests= |
-| ~skip-build~ | ~false~ | Pass =:skip-build t= to =webx-test-frontend-browser= |
-| ~test-frontend~ | ~true~ | Run =webx-test-frontend-browser= in headless Chromium |
-| ~test-cdp~ | ~auto~ | Run =cdp.el= E2E suite (~auto~, ~true~, or ~false~) |
-| ~cdp-test-pattern~ | ~test/browser-cdp/test-*.el~ | Glob for CDP E2E test files |
-| ~check-diff~ | ~""~ | Optional path verified clean via =git diff --exit-code= |
-| ~install-chromium~ | ~true~ | Install Chromium via =apt-get= when absent |
-| ~load-paths~ | ~.~ | Directories prepended to =load-path= |
-| ~dependencies~ | ~""~ | Extra ELPA/ELPAish packages to install |
-| ~elpaish~ | ~true~ | Enable ELPAish archive |
-| ~cache~ | ~true~ | Enable ELPA caching |
-| ~cache-dir~ | ~.ci-elpa~ | Directory for cached ELPA packages |
-| ~eliscript-cache-dir~ | ~~/.cache/webx-eliscript~ | Directory for cached Eliscript toolchain |
-| ~eliscript-cache-key-file~ | ~""~ | Optional =webx-build.el= path for cache keying (auto-detected) |
+| Input                      | Default                      | Meaning                                                        |
+|----------------------------+------------------------------+----------------------------------------------------------------|
+| ~check~                    | ~true~                       | Run =webx-check-frontend=                                      |
+| ~build~                    | ~true~                       | Run =webx-build-frontend=                                      |
+| ~build-tests~              | ~false~                      | Run =webx-build-frontend-tests=                                |
+| ~skip-build~               | ~false~                      | Pass =:skip-build t= to =webx-test-frontend-browser=           |
+| ~test-frontend~            | ~true~                       | Run =webx-test-frontend-browser= in headless Chromium          |
+| ~test-cdp~                 | ~auto~                       | Run =cdp.el= E2E suite (~auto~, ~true~, or ~false~)            |
+| ~cdp-test-pattern~         | ~test/browser-cdp/test-*.el~ | Glob for CDP E2E test files                                    |
+| ~check-diff~               | ~""~                         | Optional path verified clean via =git diff --exit-code=        |
+| ~install-chromium~         | ~true~                       | Install Chromium via =apt-get= when absent                     |
+| ~load-paths~               | ~.~                          | Directories prepended to =load-path=                           |
+| ~dependencies~             | ~""~                         | Extra ELPA/ELPAish packages to install                         |
+| ~elpaish~                  | ~true~                       | Enable ELPAish archive                                         |
+| ~cache~                    | ~true~                       | Enable ELPA caching                                            |
+| ~cache-dir~                | ~.ci-elpa~                   | Directory for cached ELPA packages                             |
+| ~eliscript-cache-dir~      | ~~/.cache/webx-eliscript~    | Directory for cached Eliscript toolchain                       |
+| ~eliscript-cache-key-file~ | ~""~                         | Optional =webx-build.el= path for cache keying (auto-detected) |
 
 ** Texinfo Tooling Installation
 :PROPERTIES:
@@ -440,13 +440,13 @@ Texinfo tools are available.  No repository-specific build script is needed.
     source: "docs/manual.org"
 #+end_src
 
-| Input | Default | Meaning |
-|-------+---------+---------|
-| ~source~ | required | Org manual to export |
-| ~output-directory~ | ~dist/~ | Texinfo, Info and ~dir~ output directory |
-| ~guides~ | ~true~ | Export selected chapters as standalone Org guides |
-| ~check-guides~ | ~true~ | Check committed guides without overwriting them |
-| ~info~ | ~true~ | Build the Info manual and directory index |
+| Input              | Default  | Meaning                                           |
+|--------------------+----------+---------------------------------------------------|
+| ~source~           | required | Org manual to export                              |
+| ~output-directory~ | ~dist/~  | Texinfo, Info and ~dir~ output directory          |
+| ~guides~           | ~true~   | Export selected chapters as standalone Org guides |
+| ~check-guides~     | ~true~   | Check committed guides without overwriting them   |
+| ~info~             | ~true~   | Build the Info manual and directory index         |
 
 Use ~EXPORT_FILE_NAME~ properties on the manual's guide chapters.  Commit
 the generated guides so GitHub can render them.  With ~check-guides: "false"~,
